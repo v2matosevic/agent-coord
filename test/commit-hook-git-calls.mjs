@@ -39,10 +39,10 @@ const must = (cwd, ...args) => {
 };
 
 // One real commit; returns its exit code and every rev-parse the hooks started.
-function commit(cwd, subject) {
+function commit(cwd, subject, extra = {}) {
   rmSync(trace, { force: true });
   rmSync(localRan, { force: true });
-  const r = git(cwd, ["commit", "-q", "-m", subject], { GIT_TRACE2_EVENT: trace });
+  const r = git(cwd, ["commit", "-q", "-m", subject], { GIT_TRACE2_EVENT: trace, ...extra });
   const revParse = readFileSync(trace, "utf8").split("\n").filter(Boolean).map((l) => JSON.parse(l))
     .filter((e) => e.event === "start" && e.argv.includes("rev-parse")).map((e) => e.argv.slice(1).join(" "));
   return { status: r.status, stderr: r.stderr, revParse, localRan: existsSync(localRan), log: readLog(store).at(-1) };
@@ -101,11 +101,12 @@ try {
   // Nothing staged: no lookup at all.
   assert.deepEqual(commit(main, "Empty").revParse, []);
 
-  // The block still finds its lease in both kinds of tree.
+  // The block still finds its lease in both kinds of tree. The committer has a name
+  // of its own here, so the check need not search the process tree for one.
   for (const [name, root, cwd] of [["main tree", main, join(main, "sub")], ["linked worktree", linked, linked]]) {
     stage(root, "held.txt");
     holdFor(root, "held.txt", "holder-X");
-    const r = commit(cwd, "Blocked");
+    const r = commit(cwd, "Blocked", { CLAUDECODE: "1", CLAUDE_CODE_SESSION_ID: "someone-else" });
     assert.equal(r.status, 1, `${name}: a file held by a peer must block the commit`);
     assert.match(r.stderr, /held\.txt/);
   }
