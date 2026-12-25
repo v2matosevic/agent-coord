@@ -3,6 +3,7 @@ import { join } from "node:path";
 import { getDb } from "../lib/store.mjs";
 import { collisionHotspots, coordinationROI } from "../lib/insights.mjs";
 import { COORD_HOME } from "../lib/identity.mjs";
+import { reapLeftoverFiles } from "../lib/reaper.mjs";
 
 // The "self-learning" step (SYSTEM.md §12, gated on insights proving signal): turn
 // the read-only retro into a DURABLE per-project record. Deliberately conservative
@@ -24,6 +25,9 @@ const since = flag("--since", "7d");
 const minAgents = Number(flag("--min-agents", "2"));
 const m = String(since).match(/^(\d+)([dh])$/);
 const windowMs = m ? Number(m[1]) * (m[2] === "d" ? 86400000 : 3600000) : 7 * 86400000;
+
+const leftovers = reapLeftoverFiles();
+if (leftovers.snapshots || leftovers.markers) console.log(`Removed ${leftovers.snapshots} leftover snapshot file(s) and ${leftovers.markers} old heartbeat marker(s).`);
 
 const db = getDb();
 const hotspots = collisionHotspots(db, { windowMs }).filter((h) => h.agents.length >= minAgents);
