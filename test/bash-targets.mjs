@@ -50,6 +50,31 @@ t("script > nul", []); // cmd.exe null sink
 t("echo x > $env:TEMP/out.txt", []); // unexpandable variable — skip, never claim
 t('echo "use Set-Content x.json for this"', []); // cmdlet named in prose
 
+// a newline ends a command: the next line's words are not files it writes
+t("sed -i 's/a/b/' lib.js\ncat row.js", ["lib.js"]);
+t("touch a.txt\r\nnpm test", ["a.txt"]);
+t("cp a.txt b.txt\npython run.py", ["b.txt"]); // the real destination used to be lost
+t("Get-Date | Out-File -Append\nGet-Content x.md", []); // no target named on that line
+t("cp a.txt \\\n  b.txt", ["b.txt"]); // continued line
+t("Set-Content `\n  -Path notes.md 'x'", ["notes.md"]); // continued line, PowerShell
+t("echo 'one\ntwo' > out.txt", ["out.txt"]); // a newline inside quotes is text
+
+// a literal cd moves the relative targets after it...
+t("cd ../other && echo x > sheet.py", []);
+t(`cd ${ROOT}/src && echo x > out.txt`, ["src/out.txt"]);
+t("cd src || exit 1\nsed -i 's/a/b/' app.js", ["src/app.js"]);
+t("cd src && touch a.txt && cd .. && touch b.txt", ["src/a.txt", "b.txt"]);
+t("(cd src && touch a.txt); touch b.txt", ["src/a.txt", "b.txt"]); // a subshell's cd ends with it
+t("Set-Location -LiteralPath 'src'; Set-Content a.txt 'x'", ["src/a.txt"]);
+if (process.platform === "win32") t("cd /c/repo/src && touch a.txt", ["src/a.txt"]); // Git Bash path
+t("echo cd src; touch a.txt", ["a.txt"]); // not a command here
+// ...and one that cannot be followed drops them, but never an absolute target
+t('cd "$DIR" && touch a.txt', []);
+t("cd - && touch a.txt", []);
+t("cd $(git rev-parse --show-toplevel) && touch a.txt", []);
+t("test -d src || cd lib; touch a.txt", []); // may or may not have run
+t(`cd "$DIR" && echo x > ${ROOT}/a.txt`, ["a.txt"]);
+
 // cwd resolution: relative target in a subdir maps to the subdir's repo path
 {
   const got = detectWriteTargets("echo x > out.txt", ROOT, ROOT + "/src");
