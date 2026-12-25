@@ -34,7 +34,7 @@ const input = readInput();
 const hookTool = process.env.AGENT_COORD_HOOK_TOOL === "kimi-code" ? "kimi-code" : "claude-code";
 beginHookHealth(hookTool, input, { event: "PreToolUse" });
 // Subagent shell edits: inherit the parent session's base name (see session-link).
-const parentBase = input?.agent_id ? parentBaseFromProc(process.ppid) : null;
+const parentBase = input?.agent_id ? parentBaseFromProc(process.ppid, { sessionId: input.session_id }) : null;
 const agentId = resolveAgentId(input, { parentBase });
 bindHealthContext({ agentId });
 const cwd = input.cwd || process.cwd();

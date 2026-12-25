@@ -3,6 +3,19 @@
 Notable changes to `agent-coord`. Dates are when the work landed; this is a
 single-user tool with trunk-based history, so entries map to themes, not semver.
 
+## Unreleased: subagent hooks stop walking the process tree (2026-12-25)
+
+Every subagent tool call ran the parent lookup twice, once in the Pre hook and
+once in the Post hook. On macOS that lookup spawns one `ps` per ancestor. With
+about 19 agents on a 10-core Mac it took 350 to 680 ms each time.
+
+- The lookup now walks once per session id and remembers the Claude pid (the
+  cache SessionStart already kept). Per subagent call: 6 to 8 `ps` spawns down
+  to 0; the lookup itself 654 ms down to 0.6 ms on the same loaded machine.
+- Only the pid is remembered. The name is still read from the session link on
+  every call, so a window renamed by /clear is followed at once.
+- `test/subagent-parent-cache.mjs` pins the number of walks and the rename.
+
 ## Unreleased: the unread check searches an index (2026-11-11)
 
 Every hook event asks "any unread mail for this agent?", and so does anything
