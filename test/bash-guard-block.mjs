@@ -2,7 +2,7 @@
 // that writes a file a warm peer holds, and allows free / read-only commands.
 // Runs the real hook as a child process with JSON on stdin, like Claude does.
 import { execFileSync, spawnSync } from "node:child_process";
-import { mkdtempSync } from "node:fs";
+import { mkdirSync, mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -47,6 +47,13 @@ const check = (cond, msg) => {
 check(runGuard("echo hi > notes.txt").status === 2, "shell write to a peer-held file is blocked (exit 2)");
 check(runGuard("sed -i 's/a/b/' notes.txt").status === 2, "sed -i on a peer-held file is blocked");
 check(runGuard("echo hi > other.txt").status === 0, "writing a free file is allowed");
+// The same name in another folder, or on the next line, is not this file...
+check(runGuard("cd .. && echo hi > notes.txt").status === 0, "the held name in another folder is allowed");
+check(runGuard("touch other.txt\ncat notes.txt").status === 0, "the held name on the next line of a write is allowed");
+// ...but a real write to it is still caught after a cd or a newline.
+mkdirSync(join(repo, "sub"));
+check(runGuard("cd sub && echo hi > ../notes.txt").status === 2, "a held file written from a subfolder is blocked");
+check(runGuard("echo start\necho hi > notes.txt").status === 2, "a held file written on a later line is blocked");
 check(runGuard("cat notes.txt | grep x").status === 0, "read-only command on the held file is allowed");
 check(runGuard('git commit -m "touch notes.txt > x"').status === 0, "commit whose message mentions the file is not blocked");
 // BUG 3: a real deploy contends for the held deploy lock; a read-only observer that
