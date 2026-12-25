@@ -1,4 +1,5 @@
 import { execFileSync } from "node:child_process";
+import { existsSync } from "node:fs";
 import { getDb, nowIso, isoAgoMs } from "../lib/store.mjs";
 import { DEAD_MS, FILE_ACTIVE_MS } from "../lib/config.mjs";
 import { workspaceId, canonicalFilePath } from "../lib/path-canon.mjs";
@@ -16,9 +17,13 @@ function git(args) {
 }
 
 try {
-  const repoRoot = git(["rev-parse", "--show-toplevel"]);
   const staged = execFileSync("git", ["diff", "--cached", "--name-only", "--no-renames", "-z"], { encoding: "utf8" }).split("\0").filter(Boolean);
   if (!staged.length) process.exit(0);
+
+  // git starts a pre-commit hook in the root of the working tree, main or linked,
+  // so a .git entry here means cwd IS the root. Asking git costs another process
+  // on every commit; only a run from somewhere else needs it.
+  const repoRoot = existsSync(".git") ? process.cwd() : git(["rev-parse", "--show-toplevel"]);
 
   // A peer's per-repo marker must not override this process's exact identity.
   const fromEnv = agentIdFromEnv();
