@@ -13,7 +13,9 @@ process.env.AGENT_COORD_HOME = join(temp, "store"); // before importing modules 
 const { sessionAnchorPids, readSessionLink, cachedClaudePid } = await import("../lib/session-link.mjs");
 const root = join(dirname(fileURLToPath(import.meta.url)), "..");
 
-// Loaded into the child first: notes every process listing it starts.
+// Loaded into the child first: notes every process listing it starts. On Windows it
+// also answers for PowerShell, so the counts do not depend on how fast a real
+// listing is; the answer names no Claude process, which must not cause a retry.
 const spy = join(temp, "spy.mjs");
 const seen = join(temp, "seen.txt");
 writeFileSync(spy, `
@@ -23,6 +25,7 @@ import { syncBuiltinESMExports } from "node:module";
 const real = cp.execFileSync;
 cp.execFileSync = (file, ...rest) => {
   if (/^(powershell\\.exe|ps)$/.test(file)) appendFileSync(${JSON.stringify(seen)}, file + "\\n");
+  if (file === "powershell.exe") return JSON.stringify([{ ProcessId: process.ppid, ParentProcessId: 0, Name: "node.exe" }]);
   return real(file, ...rest);
 };
 syncBuiltinESMExports();

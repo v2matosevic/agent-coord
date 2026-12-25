@@ -56,9 +56,13 @@ beginHookHealth(hookTool, input, { event: {
 const parentBase = input?.agent_id ? parentBaseFromProc(process.ppid, { sessionId: input.session_id }) : null;
 
 // The Claude process this hook runs under. Claude Code hands its hooks the pid; the
-// walk is only for a client that does not (on Windows it lists every process).
-let claudePidNow = null;
-const claudePid = () => (claudePidNow ??= Number(process.env.CLAUDE_PID) || findClaudePid(process.ppid));
+// walk is only for a client that does not (on Windows it lists every process), and
+// runs once per hook even when it finds nothing.
+let claudePidNow;
+const claudePid = () => {
+  if (claudePidNow === undefined) claudePidNow = Number(process.env.CLAUDE_PID) || findClaudePid(process.ppid);
+  return claudePidNow;
+};
 
 // One window, one name. /clear (and an in-TUI /resume) hands the SAME claude
 // process a NEW session_id, which would hash to a new name — the human's
