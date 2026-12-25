@@ -6,6 +6,7 @@ import { execFileSync } from "node:child_process";
 import { getDb, DB_PATH, DEGRADED_FLAG, writeTxn } from "../lib/store.mjs";
 import { COORD_HOME } from "../lib/identity.mjs";
 import { codexHooks, CODEX_EVENTS } from "../lib/codex-install.mjs";
+import { claudeRunsHooksDirectly } from "../lib/claude-install.mjs";
 
 // Health check for the whole install. Each probe is isolated so one failure
 // doesn't hide the rest.
@@ -38,7 +39,12 @@ try {
   const blob = JSON.stringify(s.hooks || {}) + JSON.stringify(s.statusLine || {});
   const need = ["session.mjs", "guard.mjs", "bash-guard.mjs", "statusline.mjs"];
   const missing = need.filter((n) => !blob.includes(n));
-  add(missing.length === 0, "Claude hooks + statusline", missing.length ? "missing: " + missing.join(", ") : "");
+  // A Claude Code that does not know `args` starts a bare `node`: every guard is
+  // off and nothing says so.
+  const direct = Object.values(s.hooks || {}).flat().flatMap((g) => g.hooks || []).some((h) => h.args?.some((a) => String(a).endsWith("/hooks/bash-guard.mjs")));
+  const unread = direct && !claudeRunsHooksDirectly();
+  add(!missing.length && !unread, "Claude hooks + statusline", missing.length ? "missing: " + missing.join(", ")
+    : unread ? "this Claude Code cannot run the installed hooks, or its version is unknown: run cli/install-claude-hooks.mjs again" : "");
 } catch (e) {
   add(false, "Claude hooks + statusline", e.message);
 }
