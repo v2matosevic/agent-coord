@@ -183,6 +183,7 @@ cli/
   dashboard.mjs    browser dashboard (+ dashboard-ui.mjs)
   worktree.mjs     new / list / rm — physical isolation
   issues.mjs       operator window into the cross-project issue log — list (global/--here), detail, --add, --resolve, --reopen, --export (→ ~/.agent-coord/issues/*.md, outside any repo)
+  heavy.mjs        machine-wide queue for CPU/GPU-heavy commands (lib/heavy.mjs; its own ~/.agent-coord/heavy/queue.db, so polling never touches state.db)
   insights.mjs     terminal retro          digest.mjs   durable per-project hotspot digest → ~/.agent-coord/digests/
   macos-menubar.mjs + install-macos-menubar.mjs   SwiftBar/xbar menu-bar fleet (macOS)
   doctor.mjs       9-point health check        release.mjs  unstick leases
