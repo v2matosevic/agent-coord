@@ -55,6 +55,11 @@ beginHookHealth(hookTool, input, { event: {
 // Claude hands it a different session_id. Parent events resolve normally.
 const parentBase = input?.agent_id ? parentBaseFromProc(process.ppid, { sessionId: input.session_id }) : null;
 
+// The Claude process this hook runs under. Claude Code hands its hooks the pid; the
+// walk is only for a client that does not (on Windows it lists every process).
+let claudePidNow = null;
+const claudePid = () => (claudePidNow ??= Number(process.env.CLAUDE_PID) || findClaudePid(process.ppid));
+
 // One window, one name. /clear (and an in-TUI /resume) hands the SAME claude
 // process a NEW session_id, which would hash to a new name — the human's
 // statusline flips mid-conversation, the still-running MCP server keeps the old
@@ -64,12 +69,10 @@ const parentBase = input?.agent_id ? parentBaseFromProc(process.ppid, { sessionI
 // OWN ancestor process qualifies, so no session can inherit a peer's name; a
 // dead holder (no fresh heartbeat marker) is not retained, so a recycled pid
 // can't resurrect an exited agent's identity.
-let claudePidNow = null;
 let retained = null;
 if (hookTool === "claude-code" && MODE === "register" && !input?.agent_id && input?.session_id && input?.source && input.source !== "startup") {
   try {
-    claudePidNow = findClaudePid(process.ppid);
-    const prev = readSessionLinkMeta(claudePidNow);
+    const prev = readSessionLinkMeta(claudePid());
     if (prev?.agentId && !prev.agentId.includes("/")) {
       let liveMarker = false;
       try {
@@ -93,17 +96,18 @@ try {
   if (MODE === "register") {
     const { repoRoot, branch } = ctx();
     ensureAgent(db, { agentId, tool: hookTool, repoPath: repoRoot, branch, pid: hookTool === "kimi-code" ? kimiOwnerPid : process.ppid,
-      ownerPid: hookTool === "kimi-code" ? kimiOwnerPid : Number(process.env.CLAUDE_PID) || claudePidNow || findClaudePid(process.ppid) });
+      ownerPid: hookTool === "kimi-code" ? kimiOwnerPid : claudePid() });
     logActivity(db, { agentId, workspaceId: workspaceId(repoRoot), event: "register", detail: repoRoot });
     reap(db);
     // Publish claude.exe -> our id so this session's stdio MCP server adopts the
     // SAME identity (no ghost twin). On RESUME the cached pid is the OLD claude.exe,
     // so we ALSO resolve the current one and link both — otherwise the resumed
     // session's new MCP server (parented by the new pid) finds no link and stays a
-    // standalone twin. Re-resolving costs one process-walk per SessionStart (rare).
+    // standalone twin. The current pid goes last: the write also caches it for this
+    // session id, and subagent hooks look their parent up through that cache.
     try {
       if (hookTool === "claude-code") {
-      const pids = new Set([Number(process.env.CLAUDE_PID) || null, cachedClaudePid(input.session_id), claudePidNow || findClaudePid(process.ppid)].filter(Boolean));
+      const pids = new Set([cachedClaudePid(input.session_id), claudePid()].filter(Boolean));
       for (const pid of pids) writeSessionLink(pid, agentId, input.session_id);
       }
     } catch {}
