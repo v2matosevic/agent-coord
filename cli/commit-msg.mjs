@@ -45,6 +45,20 @@ async function shouldStamp() {
   return (await isPublicGitHubRemote(origin)) === false;
 }
 
+// Root, git dir and branch from one git process instead of three. Before the
+// first commit HEAD does not resolve: git exits non-zero, but it has already
+// printed the first two lines, and the branch stays empty.
+function repoState() {
+  const lines = (out) => String(out || "").split(/\r?\n/);
+  try {
+    const [repo = "", gitDir = "", branch = ""] = lines(git(["rev-parse", "--show-toplevel", "--absolute-git-dir", "--abbrev-ref", "HEAD"]));
+    return { repo, gitDir, branch };
+  } catch (e) {
+    const [repo = "", gitDir = ""] = lines(e.stdout);
+    return { repo, gitDir, branch: "" };
+  }
+}
+
 function agentKind(env = process.env) {
   if (isClaudeChild(env)) return "claude";
   if (env.CODEX_THREAD_ID) return "codex";
@@ -83,14 +97,7 @@ let exitCode = 0;
 try {
   const mode = verifyMode({ home: COORD_HOME });
   if (mode !== "off" && file && !isEmptyMessage(text)) {
-    let repo = "";
-    let branch = "";
-    let gitDir = "";
-    try {
-      repo = git(["rev-parse", "--show-toplevel"]);
-      gitDir = git(["rev-parse", "--absolute-git-dir"]);
-      branch = git(["rev-parse", "--abbrev-ref", "HEAD"]);
-    } catch {}
+    const { repo, gitDir, branch } = repoState();
     const subject = (text.split(/\r?\n/).find((l) => l.trim() && !l.startsWith("#")) || "").trim();
     const parsed = parseVerified(text);
     const exempt = exemptReason({ branch, gitDir, subject });

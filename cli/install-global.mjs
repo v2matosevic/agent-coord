@@ -24,8 +24,11 @@ node --disable-warning=ExperimentalWarning "${ROOT}/cli/precommit-check.mjs"
 rc=$?
 [ "$rc" = "1" ] && exit 1
 # global hooksPath bypasses .git/hooks, so chain to a repo-local hook if present
-# (skip our own per-repo copies to avoid double-running).
-GITDIR=$(git rev-parse --git-dir 2>/dev/null)
+# (skip our own per-repo copies to avoid double-running). git runs hooks in the
+# working tree root and sets GIT_DIR for a linked worktree, so asking git, which
+# costs one more process per commit, is only the fallback.
+GITDIR=\${GIT_DIR:-.git}
+[ -d "$GITDIR" ] || GITDIR=$(git rev-parse --git-dir 2>/dev/null)
 LOCAL="$GITDIR/hooks/pre-commit"
 if [ -n "$GITDIR" ] && [ -x "$LOCAL" ] && ! grep -q "agent-coord" "$LOCAL" 2>/dev/null; then
   "$LOCAL" "$@"
@@ -83,7 +86,8 @@ INPUT=$(cat)
 printf '%s\\n' "$INPUT" | node --disable-warning=ExperimentalWarning "${ROOT}/cli/prepush-check.mjs" "$@"
 rc=$?
 [ "$rc" = "1" ] && exit 1
-GITDIR=$(git rev-parse --git-dir 2>/dev/null)
+GITDIR=\${GIT_DIR:-.git}
+[ -d "$GITDIR" ] || GITDIR=$(git rev-parse --git-dir 2>/dev/null)
 LOCAL="$GITDIR/hooks/pre-push"
 if [ -n "$GITDIR" ] && [ -x "$LOCAL" ] && ! grep -q "agent-coord" "$LOCAL" 2>/dev/null; then
   printf '%s\\n' "$INPUT" | "$LOCAL" "$@"
