@@ -36,7 +36,7 @@ beginHookHealth(hookTool, input, { event: input.hook_event_name || (POST ? "Post
 // Subagent edits: inherit the parent session's base name (see session-link),
 // so a subagent's file claims and overlap checks belong to its parent's family
 // instead of a separate phantom session.
-const parentBase = input?.agent_id ? parentBaseFromProc(process.ppid) : null;
+const parentBase = input?.agent_id ? parentBaseFromProc(process.ppid, { sessionId: input.session_id }) : null;
 const agentId = resolveAgentId(input, { parentBase });
 bindHealthContext({ agentId });
 const cwd = input.cwd || process.cwd();

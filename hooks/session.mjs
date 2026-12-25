@@ -53,7 +53,7 @@ beginHookHealth(hookTool, input, { event: {
 // Subagent events: pin the base to the parent session's claimed name (via the
 // claude.exe session-link) so a subagent shares its parent's identity even when
 // Claude hands it a different session_id. Parent events resolve normally.
-const parentBase = input?.agent_id ? parentBaseFromProc(process.ppid) : null;
+const parentBase = input?.agent_id ? parentBaseFromProc(process.ppid, { sessionId: input.session_id }) : null;
 
 // One window, one name. /clear (and an in-TUI /resume) hands the SAME claude
 // process a NEW session_id, which would hash to a new name — the human's
