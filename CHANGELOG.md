@@ -3,6 +3,27 @@
 Notable changes to `agent-coord`. Dates are when the work landed; this is a
 single-user tool with trunk-based history, so entries map to themes, not semver.
 
+## Unreleased: one queue for heavy commands (2026-12-25)
+
+File leases stop two agents editing one file. Nothing stopped nine agents
+starting a whole-project type check in the same minute, and on a 24 GB machine
+that meant load averages above 200 and swap nearly full. Sessions that noticed
+each wrote their own `mkdir` lock. One of those gave up waiting after nine
+minutes and ran its command anyway, which is how the nine came about.
+
+- New `cli/heavy.mjs` (`lib/heavy.mjs`): `heavy [--lane cpu] [--share]
+  [--wait s] -- <command>` waits for a slot, runs the command and returns its
+  output and exit code. One slot per ten cores; other lanes, such as `gpu`, get
+  one.
+- A wait that runs out exits 75 and never runs the command. A killed holder
+  frees its slot on the next poll.
+- `--share` lets identical commands that are still waiting use one run. A run
+  that has already started is never joined, since it may predate the caller's
+  last edit.
+- It keeps its own database under `~/.agent-coord/heavy/`, so waiting adds no
+  traffic to the store the hooks use. Nothing changes for anyone who doesn't
+  call it.
+
 ## Unreleased: the unread check searches an index (2026-11-11)
 
 Every hook event asks "any unread mail for this agent?", and so does anything

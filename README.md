@@ -183,6 +183,7 @@ node cli/digest.mjs [--since 7d]    # write a durable per-project hotspot digest
 node cli/pending-push.mjs           # who authored the unpushed commits + push verdicts
 node cli/search.mjs "<query>"       # full-text search messages/decisions/tasks/issues (--kinds, --limit)
 node cli/release.mjs --file <p> | --resource <id> | --agent <id> | --all
+node cli/heavy.mjs --share -- npx tsc --noEmit   # run a heavy command when the machine has room (--status: the queue)
 ```
 All CLIs run under `node --disable-warning=ExperimentalWarning <script>`.
 

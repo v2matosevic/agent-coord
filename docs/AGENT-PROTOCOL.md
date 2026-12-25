@@ -61,6 +61,34 @@ supplied its session context. See [Codex integration](./CODEX.md) for limits.
    gives you your own worktree + branch + port so you physically can't collide;
    merge back when done.
 
+## Queue heavy commands
+
+A whole-project type check, a full test suite, a production build or a render
+takes most of the machine. Several at once do not finish sooner: they push the
+box into swap and every one of them slows down, along with everyone's shell. Run
+them through the one machine-wide queue instead of writing a lock of your own:
+
+```bash
+node $AGENT_COORD/cli/heavy.mjs --share -- npx tsc --noEmit
+node $AGENT_COORD/cli/heavy.mjs -- "pnpm build 2>&1 | tail -40"   # one string goes through the shell
+node $AGENT_COORD/cli/heavy.mjs --lane gpu -- blender -b scene.blend -a
+node $AGENT_COORD/cli/heavy.mjs --status
+```
+
+- It waits for its turn, runs the command, and returns the command's own output
+  and exit code. If your shell call has a time limit, run it in the background.
+- `--share` is for read-only checks. If the same command in the same directory is
+  already **waiting**, you get that run's result instead of a second run. It never
+  joins a run that has started, because that one may predate your last edit.
+- `--wait <seconds>` gives up with exit code **75**. That means the command did
+  not run. It is not a pass and not a failure.
+- A killed holder frees its slot by itself. There is nothing to unlock.
+- Slots: one per ten cores (`AGENT_COORD_HEAVY_SLOTS` to change it), and one for
+  any other lane (`AGENT_COORD_HEAVY_SLOTS_GPU` for `--lane gpu`).
+
+Single-file tests, a linter on the files you changed and other short commands do
+not need it.
+
 ## Keep file handoffs short
 
 Reserve files for a coherent edit, not for the entire task. Release finished
