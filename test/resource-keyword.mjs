@@ -43,6 +43,25 @@ check(ids("fly logs deploy-app").length === 0, "fly logs <app-named-deploy-app> 
 check(ids("kubectl get deploy").length === 0, "kubectl get deploy (read-only shorthand) → not a deploy");
 check(ids("echo vercel --prod").length === 0, "echo vercel --prod (not command position) → not a deploy");
 
+// --- text and builds never claim the dev port ------------------------------
+// Each of these used to block a peer (or be blocked by one) over a port that
+// the command never opens.
+check(ids("cat > run.py <<'E'\nprint('vite build')\nE\npython3 run.py").length === 0, "script text in a heredoc → no resource");
+check(ids("python3 - <<EOF\n# astro dev, next dev, npm run deploy\nit's data\nEOF").length === 0, "heredoc piped to python → no resource");
+check(ids("vite build").length === 0, "vite build → no dev port");
+check(ids("cd app && npx vite build --mode staging").length === 0, "npx vite build → no dev port");
+check(ids("grep -rn vite package.json").length === 0, "vite as an argument → no dev port");
+check(ids("cat node_modules/vite/package.json").length === 0, "vite inside a path → no dev port");
+// ...while everything that does open the port is still caught.
+check(ids("vite").includes("port:5173"), "vite → port:5173");
+check(ids("cd app && npx vite --host").includes("port:5173"), "npx vite --host → port:5173");
+check(ids("pnpm exec vite --port 5180").includes("port:5180"), "pnpm exec vite --port 5180 → port:5180");
+check(ids("NODE_ENV=development nohup vite &").includes("port:5173"), "env prefix + nohup vite → port:5173");
+check(ids("./node_modules/.bin/vite").includes("port:5173"), "path to the vite binary → port:5173");
+check(ids("cat > a.txt <<E\nhello\nE\nnext dev").includes("port:3000"), "a real command after a heredoc is still seen");
+check(ids("bash <<'E'\nnext dev -p 3007\nE").includes("port:3007"), "a heredoc fed to a shell still runs → port:3007");
+check(ids("ssh host 'bash -s' <<'E'\nnpm run deploy\nE").includes("deploy:primary"), "a deploy sent over ssh is still a deploy");
+
 // --- BUG 3A: deploy is keyed to the WORKSPACE; the port is not -------------
 const depA = ids("npm run deploy", { workspaceId: "wsAAAA" });
 const depB = ids("npm run deploy", { workspaceId: "wsBBBB" });
