@@ -62,16 +62,22 @@ try {
   // The MCP server and the commit tools resolve their anchor here.
   let walks = 0;
   const walk = () => (walks++, 4242);
-  process.env.CLAUDE_PID = "515151";
-  assert.deepEqual(sessionAnchorPids(77, { walk }), [515151, 77]);
+  process.env.CLAUDE_PID = String(first);
+  assert.deepEqual(sessionAnchorPids(77, { walk }), [first, 77]);
   assert.equal(walks, 0, "a known pid needs no walk");
   process.env.CLAUDE_PID = "";
   assert.deepEqual(sessionAnchorPids(77, { walk }), [4242, 77]);
   assert.equal(walks, 1, "without it the walk still answers");
+  // Inherited from a session that has exited since: it names nobody, so walk.
+  const exited = 2147483644; // above any pid a system hands out
+  process.env.CLAUDE_PID = String(exited);
+  assert.deepEqual(sessionAnchorPids(77, { walk }), [4242, 77]);
+  assert.equal(walks, 2, "a pid that is gone does not replace the walk");
 
   // A client that does not pass the pid: one listing, not one per question.
   if (process.platform === "win32") {
     assert.equal(start("", "sess-c", "startup"), 1);
+    assert.equal(start(exited, "sess-d", "startup"), 1, "nor in the hook");
     const twice = `const { findClaudePid, findAgentPid } = await import(${JSON.stringify(pathToFileURL(join(root, "lib", "proc-ancestry.mjs")).href)}); findClaudePid(); findAgentPid();`;
     assert.equal(listings("", ["--input-type=module", "-e", twice], ""), 1);
   }

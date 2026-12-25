@@ -16,7 +16,7 @@ import { buildRoomBrief } from "../lib/room-brief.mjs";
 import { workspaceId } from "../lib/path-canon.mjs";
 import { reap } from "../lib/reaper.mjs";
 import { findClaudePid, findAgentPid } from "../lib/proc-ancestry.mjs";
-import { writeSessionLink, cachedClaudePid, parentBaseFromProc, readSessionLinkMeta } from "../lib/session-link.mjs";
+import { writeSessionLink, cachedClaudePid, parentBaseFromProc, readSessionLinkMeta, claudePidFromEnv } from "../lib/session-link.mjs";
 import { beginHookHealth, bindHealthContext } from "../lib/runtime-health.mjs";
 
 // Lifecycle hook. Modes:
@@ -60,7 +60,7 @@ const parentBase = input?.agent_id ? parentBaseFromProc(process.ppid, { sessionI
 // runs once per hook even when it finds nothing.
 let claudePidNow;
 const claudePid = () => {
-  if (claudePidNow === undefined) claudePidNow = Number(process.env.CLAUDE_PID) || findClaudePid(process.ppid);
+  if (claudePidNow === undefined) claudePidNow = claudePidFromEnv() || findClaudePid(process.ppid);
   return claudePidNow;
 };
 
